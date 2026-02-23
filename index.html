@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>牙齿知识双人挑战赛</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #f0f4f8;
+            overflow: hidden; /* Prevent scrolling */
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            display: flex;
+        }
+
+        .split-screen {
+            display: flex;
+            height: 100%;
+            width: 100%;
+        }
+
+        .player-side {
+            flex: 1;
+            padding: 1.5vh 2vw;
+            display: flex;
+            flex-direction: column;
+            border-right: 2px solid rgba(255,255,255,0.5);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .player-side:last-child {
+            border-right: none;
+        }
+
+        .p1-theme { background-color: #e0f2fe; }
+        .p2-theme { background-color: #fef2f2; }
+
+        .btn-option {
+            width: 100%;
+            padding: 1.8vh 1rem;
+            margin-bottom: 1vh;
+            border-radius: 0.75rem;
+            font-size: 1.4rem;
+            font-weight: bold;
+            text-align: left;
+            transition: all 0.2s;
+            border: 3px solid transparent;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+        }
+
+        @media (min-height: 800px) {
+            .btn-option { font-size: 1.8rem; padding: 2.5vh 1.5rem; }
+        }
+
+        .btn-start {
+            background-color: #1e293b;
+            color: white;
+            padding: 2rem 3rem;
+            border-radius: 1.5rem;
+            font-size: 2.5rem;
+            font-weight: bold;
+            transition: transform 0.2s, background-color 0.2s;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-start:active {
+            transform: scale(0.95);
+            background-color: #000;
+        }
+
+        .selected-correct { background-color: #4ade80 !important; color: white; border-color: #16a34a; }
+        .selected-wrong { background-color: #f87171 !important; color: white; border-color: #dc2626; }
+
+        .score-badge {
+            font-size: 1.5rem;
+            font-weight: bold;
+            padding: 0.2rem 1rem;
+            border-radius: 9999px;
+            background: white;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: rgba(0,0,0,0.1);
+            border-radius: 4px;
+            margin: 0.5rem 0 1.5rem 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #3b82f6;
+            transition: width 0.3s;
+        }
+
+        .question-text {
+            line-height: 1.2;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+
+<div class="split-screen" id="game-container">
+    <!-- Player 1 Side -->
+    <div id="p1" class="player-side p1-theme">
+        <div class="flex justify-between items-center">
+            <h2 class="text-xl font-bold text-blue-800">玩家 1</h2>
+            <div id="p1-score" class="score-badge text-blue-600">00</div>
+        </div>
+        <div class="progress-bar"><div id="p1-progress" class="progress-fill" style="width: 0%"></div></div>
+        <div id="p1-quiz-area" class="flex-grow flex flex-col justify-center items-center overflow-hidden text-center">
+            <!-- Start Screen for P1 -->
+            <button class="btn-start" onclick="gamePlayers['p1'].init()">开始游戏</button>
+            <p class="mt-4 text-blue-800 font-bold">准备好了吗？点击开始！</p>
+        </div>
+    </div>
+
+    <!-- Player 2 Side -->
+    <div id="p2" class="player-side p2-theme">
+        <div class="flex justify-between items-center">
+            <h2 class="text-xl font-bold text-red-800">玩家 2</h2>
+            <div id="p2-score" class="score-badge text-red-600">00</div>
+        </div>
+        <div class="progress-bar"><div id="p2-progress" class="progress-fill" style="width: 0%"></div></div>
+        <div id="p2-quiz-area" class="flex-grow flex flex-col justify-center items-center overflow-hidden text-center">
+            <!-- Start Screen for P2 -->
+            <button class="btn-start" style="background-color: #991b1b;" onclick="gamePlayers['p2'].init()">开始游戏</button>
+            <p class="mt-4 text-red-800 font-bold">准备好了吗？点击开始！</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "哪种牙齿呈扁平形，能够把食物切断？", a: ["门齿", "犬齿", "臼齿", "乳牙"], c: 0 },
+        { q: "哪种牙齿长得尖尖的，能撕裂食物？", a: ["门齿", "犬齿", "臼齿", "恒牙"], c: 1 },
+        { q: "哪种牙齿表面宽阔，能够把食物磨碎？", a: ["门齿", "犬齿", "臼齿", "釉质"], c: 2 },
+        { q: "牙齿最外层、最坚硬的组织是什么？", a: ["牙本质", "牙龈", "釉质", "神经"], c: 2 },
+        { q: "构成牙齿主要部分的是什么？", a: ["釉质", "牙本质", "牙龈", "血管"], c: 1 },
+        { q: "环绕牙齿基部的是什么？", a: ["牙龈", "牙本质", "神经", "血管"], c: 0 },
+        { q: "哪一部分让我们感觉到冷、热或疼痛？", a: ["血管", "神经", "釉质", "牙本质"], c: 1 },
+        { q: "牙齿中的血管有什么作用？", a: ["感觉疼痛", "固定牙齿", "提供所需营养", "切断食物"], c: 2 },
+        { q: "釉质形成蛀牙空洞后，能自行修复吗？", a: ["可以", "不可以", "看情况", "只有乳牙可以"], c: 1 },
+        { q: "乳牙一共有多少颗？", a: ["20颗", "32颗", "28颗", "12颗"], c: 0 },
+        { q: "恒牙一共有多少颗？", a: ["20颗", "32颗", "24颗", "30颗"], c: 1 },
+        { q: "大约在几岁，乳牙完全被恒牙取代？", a: ["6岁", "10岁", "12岁", "21岁"], c: 2 },
+        { q: "关于恒牙，以下哪项是正确的？", a: ["拔掉后不再长出", "比乳牙小", "釉质较薄", "只能维持到12岁"], c: 0 },
+        { q: "乳牙大约在几岁开始逐渐脱落？", a: ["3岁", "6岁", "12岁", "18岁"], c: 1 },
+        { q: "人类大约在几个月大时长出乳牙？", a: ["1个月", "6个月", "12个月", "24个月"], c: 1 }
+    ];
+
+    class QuizPlayer {
+        constructor(playerId, containerId, scoreId, progressId) {
+            this.playerId = playerId;
+            this.container = document.getElementById(containerId);
+            this.scoreEl = document.getElementById(scoreId);
+            this.progressEl = document.getElementById(progressId);
+            this.score = 0;
+            this.currentIdx = 0;
+            this.qList = [...questions].sort(() => Math.random() - 0.5);
+            this.isLocked = false;
+        }
+
+        init() {
+            // Remove centering classes used for start screen
+            this.container.classList.remove('items-center', 'text-center');
+            this.container.classList.add('text-left');
+            this.renderQuestion();
+        }
+
+        renderQuestion() {
+            if (this.currentIdx >= this.qList.length) {
+                this.showResult();
+                return;
+            }
+
+            const data = this.qList[this.currentIdx];
+            this.progressEl.style.width = `${(this.currentIdx / this.qList.length) * 100}%`;
+            
+            let html = `
+                <div class="mb-4">
+                    <span class="text-sm font-bold opacity-60">Q${this.currentIdx + 1}/15</span>
+                    <h1 class="text-2xl md:text-3xl font-bold question-text">${data.q}</h1>
+                </div>
+                <div class="flex flex-col space-y-1 w-full">
+            `;
+
+            data.a.forEach((opt, i) => {
+                html += `<button class="btn-option" onclick="gamePlayers['${this.playerId}'].checkAnswer(${i}, this)">${opt}</button>`;
+            });
+
+            html += `</div>`;
+            this.container.innerHTML = html;
+            this.isLocked = false;
+        }
+
+        checkAnswer(idx, btn) {
+            if (this.isLocked) return;
+            this.isLocked = true;
+
+            const correct = this.qList[this.currentIdx].c;
+            const buttons = this.container.querySelectorAll('.btn-option');
+            
+            if (idx === correct) {
+                btn.classList.add('selected-correct');
+                this.score += 10;
+                this.scoreEl.innerText = this.score.toString().padStart(2, '0');
+            } else {
+                btn.classList.add('selected-wrong');
+                buttons[correct].classList.add('selected-correct');
+            }
+
+            setTimeout(() => {
+                this.currentIdx++;
+                this.renderQuestion();
+            }, 1200);
+        }
+
+        showResult() {
+            this.container.classList.add('items-center', 'text-center');
+            this.progressEl.style.width = "100%";
+            this.container.innerHTML = `
+                <div class="p-4">
+                    <div class="text-6xl mb-2">🏆</div>
+                    <h2 class="text-3xl font-bold mb-2">挑战完成!</h2>
+                    <p class="text-xl mb-6">最终得分: <span class="font-bold text-2xl">${this.score}</span></p>
+                    <button class="bg-gray-800 text-white px-6 py-3 rounded-lg text-lg font-bold" onclick="location.reload()">再玩一次</button>
+                </div>
+            `;
+        }
+    }
+
+    const gamePlayers = {
+        'p1': new QuizPlayer('p1', 'p1-quiz-area', 'p1-score', 'p1-progress'),
+        'p2': new QuizPlayer('p2', 'p2-quiz-area', 'p2-score', 'p2-progress')
+    };
+</script>
+
+</body>
+</html>
